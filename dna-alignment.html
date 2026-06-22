@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Локус — Выравнивание ДНК</title>
+<style>
+  :root{
+    --ink:#0B0F1A;
+    --panel:#121A2B;
+    --panel2:#0F1626;
+    --line:#223150;
+    --text:#E7ECF5;
+    --muted:#7E8AA6;
+    --gold:#E8B65A;
+    --A:#52D17C;
+    --T:#F2697B;
+    --G:#5FA8F5;
+    --C:#F0C24B;
+    --mono:'JetBrains Mono','Fira Code',ui-monospace,Menlo,Consolas,monospace;
+    --disp:'Space Grotesk',ui-sans-serif,system-ui,sans-serif;
+    --body:'Inter',ui-sans-serif,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--ink);color:var(--text);font-family:var(--body);}
+  @media (prefers-reduced-motion: reduce){ *{animation:none !important; transition:none !important;} }
+
+  ::selection{ background:var(--gold); color:#1a1306;}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px;}
+
+  /* ---- Header ---- */
+  header{display:flex;flex-direction:column;gap:6px;margin-bottom:28px;border-bottom:1px solid var(--line);padding-bottom:22px;}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:10px;}
+  .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--A);box-shadow:0 0 0 0 rgba(82,209,124,.6);animation:pulse 2.2s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(82,209,124,.55);}70%{box-shadow:0 0 0 8px rgba(82,209,124,0);}100%{box-shadow:0 0 0 0 rgba(82,209,124,0);}}
+  h1{font-family:var(--disp);font-size:clamp(28px,4vw,44px);font-weight:600;margin:4px 0 2px;letter-spacing:-.01em;}
+  h1 span{color:var(--muted);font-weight:400;}
+  .sub{color:var(--muted);font-size:15px;max-width:640px;line-height:1.5;}
+  .badge-live{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;align-self:flex-start;margin-top:8px;}
+  .badge-live b{color:var(--A);font-weight:600;}
+
+  /* ---- Panels ---- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;}
+  .panel + .panel{margin-top:18px;}
+  .panel h2{font-family:var(--disp);font-size:16px;font-weight:600;margin:0 0 14px;display:flex;align-items:center;gap:8px;}
+  .panel h2 .num{font-family:var(--mono);color:var(--gold);font-size:13px;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media (max-width:760px){.grid2{grid-template-columns:1fr;}}
+
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-family:var(--mono);letter-spacing:.04em;}
+  textarea, input[type=text]{
+    width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);
+    font-family:var(--mono);font-size:15px;letter-spacing:.03em;padding:10px 12px;resize:vertical;
+  }
+  textarea:focus, input:focus{outline:none;border-color:var(--gold);}
+  textarea{min-height:64px;}
+  .field{margin-bottom:14px;}
+  .hint{font-size:11px;color:var(--muted);margin-top:4px;}
+
+  .params{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px;}
+  @media (max-width:760px){.params{grid-template-columns:repeat(2,1fr);}}
+  .num-input{display:flex;flex-direction:column;}
+  .num-input input{width:100%;text-align:center;font-size:16px;}
+
+  .mode-toggle{display:flex;gap:8px;margin-top:4px;}
+  .mode-btn{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--muted);font-family:var(--mono);font-size:12.5px;cursor:pointer;transition:.15s;text-align:left;}
+  .mode-btn b{display:block;color:var(--text);font-family:var(--disp);font-size:14px;font-weight:600;margin-bottom:2px;}
+  .mode-btn.active{border-color:var(--gold);background:rgba(232,182,90,.08);color:var(--text);}
+  .mode-btn.active b{color:var(--gold);}
+
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  button.run{
+    background:var(--gold);color:#1a1306;border:none;border-radius:8px;padding:12px 22px;
+    font-family:var(--disp);font-weight:600;font-size:14.5px;cursor:pointer;transition:.15s;
+  }
+  button.run:hover{filter:brightness(1.08);}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:12px 16px;font-family:var(--mono);font-size:12.5px;cursor:pointer;}
+  button.ghost:hover{border-color:var(--gold);color:var(--gold);}
+  button:focus-visible, textarea:focus-visible, input:focus-visible, .mode-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+
+  /* ---- Results ---- */
+  .score-row{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:18px;}
+  .score-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 18px;min-width:130px;}
+  .score-card .l{font-family:var(--mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  .score-card .v{font-family:var(--disp);font-size:26px;font-weight:600;color:var(--gold);}
+
+  .align-block{font-family:var(--mono);font-size:18px;letter-spacing:.05em;overflow-x:auto;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:18px;white-space:nowrap;}
+  .align-line{display:flex;}
+  .align-line + .align-line{margin-top:2px;}
+  .base{display:inline-block;width:1ch;text-align:center;}
+  .b-A{color:var(--A);} .b-T{color:var(--T);} .b-G{color:var(--G);} .b-C{color:var(--C);}
+  .b-gap{color:var(--muted);}
+  .conn{color:var(--muted);font-size:14px;}
+  .conn .match{color:var(--gold);}
+
+  /* legend */
+  .legend{display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--muted);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .legend i{width:10px;height:10px;border-radius:2px;display:inline-block;}
+
+  /* ---- Matrix ---- */
+  .matrix-wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);}
+  table.mtx{border-collapse:collapse;font-family:var(--mono);font-size:12.5px;}
+  table.mtx th, table.mtx td{
+    width:34px;height:30px;text-align:center;border:1px solid rgba(34,49,80,.5);position:relative;color:var(--muted);
+  }
+  table.mtx th{background:var(--panel);color:var(--text);font-weight:600;position:sticky;}
+  table.mtx th.colhead{top:0;z-index:2;}
+  table.mtx th.rowhead{left:0;z-index:2;background:var(--panel);}
+  table.mtx th.corner{top:0;left:0;z-index:3;}
+  table.mtx td{color:var(--text);}
+  table.mtx td.path{background:rgba(232,182,90,.28);color:var(--gold);font-weight:700;}
+  table.mtx td.path.step-on{outline:2px solid var(--gold);}
+  table.mtx td.zero{color:var(--muted);}
+
+  .matrix-controls{display:flex;align-items:center;gap:12px;margin:14px 0;font-family:var(--mono);font-size:12.5px;color:var(--muted);}
+  .matrix-controls button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 10px;cursor:pointer;}
+  .matrix-controls button:hover{border-color:var(--gold);}
+  .matrix-controls .step-count{color:var(--gold);font-weight:600;}
+
+  footer{margin-top:36px;color:var(--muted);font-size:12px;font-family:var(--mono);text-align:center;}
+  footer a{color:var(--gold);text-decoration:none;}
+
+  .err{color:var(--T);font-family:var(--mono);font-size:13px;margin-top:10px;}
+  .empty{color:var(--muted);font-family:var(--mono);font-size:13px;padding:20px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow"><span class="dot"></span> ЛОКУС / БИОИНФОРМАТИКА · РАБОТАЕТ ЛОКАЛЬНО В БРАУЗЕРЕ</div>
+    <h1>Сравнение ДНК<span>: динамическое программирование</span></h1>
+    <p class="sub">Выровняйте две нуклеотидные последовательности с помощью алгоритмов Нидлмана–Вунша (глобальное выравнивание) и Смита–Уотермана (локальное). Матрица и путь восстановления считаются прямо на вашем устройстве — без серверов, без интернета после загрузки страницы.</p>
+    <span class="badge-live">Статус: <b>выполняется в браузере</b> · доступно 24/7 на любом устройстве</span>
+  </header>
+
+  <div class="panel">
+    <h2><span class="num">01</span> Последовательности</h2>
+    <div class="grid2">
+      <div class="field">
+        <label for="seqA">Последовательность A</label>
+        <textarea id="seqA" spellcheck="false">GATTACA</textarea>
+      </div>
+      <div class="field">
+        <label for="seqB">Последовательность B</label>
+        <textarea id="seqB" spellcheck="false">GCATGCU</textarea>
+      </div>
+    </div>
+    <div class="hint">Допустимые символы: A, T, G, C (и U для РНК). Регистр и пробелы игнорируются.</div>
+
+    <div class="mode-toggle">
+      <div class="mode-btn active" data-mode="global" tabindex="0" role="button">
+        <b>Нидлман–Вунш</b>Глобальное выравнивание — по всей длине обеих цепей
+      </div>
+      <div class="mode-btn" data-mode="local" tabindex="0" role="button">
+        <b>Смит–Уотерман</b>Локальное выравнивание — поиск наилучшего общего участка
+      </div>
+    </div>
+
+    <div class="params">
+      <div class="num-input">
+        <label for="pMatch">Совпадение</label>
+        <input type="text" id="pMatch" value="1">
+      </div>
+      <div class="num-input">
+        <label for="pMismatch">Несовпадение</label>
+        <input type="text" id="pMismatch" value="-1">
+      </div>
+      <div class="num-input">
+        <label for="pGap">Штраф за пропуск</label>
+        <input type="text" id="pGap" value="-1">
+      </div>
+      <div class="num-input">
+        <label for="pSpeed">Скорость показа пути</label>
+        <input type="text" id="pSpeed" value="380">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="run" id="runBtn">Выровнять последовательности</button>
+      <button class="ghost" id="exampleBtn">Вставить пример</button>
+      <button class="ghost" id="swapBtn">Поменять A ↔ B</button>
+    </div>
+    <div id="errBox"></div>
+  </div>
+
+  <div class="panel" id="resultPanel" style="display:none;">
+    <h2><span class="num">02</span> Результат выравнивания</h2>
+    <div class="score-row" id="scoreRow"></div>
+    <div class="align-block" id="alignBlock"></div>
+    <div class="legend">
+      <span><i style="background:var(--A)"></i>A</span>
+      <span><i style="background:var(--T)"></i>T / U</span>
+      <span><i style="background:var(--G)"></i>G</span>
+      <span><i style="background:var(--C)"></i>C</span>
+      <span><i style="background:var(--gold)"></i> совпадение в пути</span>
+      <span><i style="background:var(--muted)"></i> пропуск / несовпадение</span>
+    </div>
+  </div>
+
+  <div class="panel" id="matrixPanel" style="display:none;">
+    <h2><span class="num">03</span> Матрица динамического программирования и путь восстановления</h2>
+    <div class="matrix-controls">
+      <button id="stepBack">◀ шаг</button>
+      <button id="stepFwd">шаг ▶</button>
+      <button id="playPath">▶ воспроизвести путь</button>
+      <span>Шаг трассировки: <span class="step-count" id="stepCount">0</span> / <span id="stepTotal">0</span></span>
+    </div>
+    <div class="matrix-wrap" id="matrixWrap"></div>
+  </div>
+
+  <footer>
+    Файл работает полностью офлайн — откройте его на телефоне, ноутбуке или планшете в любое время. · Алгоритмы: Needleman–Wunsch (1970), Smith–Waterman (1981)
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const seqAEl = document.getElementById('seqA');
+  const seqBEl = document.getElementById('seqB');
+  const modeBtns = document.querySelectorAll('.mode-btn');
+  let mode = 'global';
+
+  modeBtns.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      modeBtns.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+    });
+    btn.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); btn.click(); } });
+  });
+
+  document.getElementById('exampleBtn').addEventListener('click', ()=>{
+    seqAEl.value = 'TGCATCGTAGC';
+    seqBEl.value = 'ATCGTAGGC';
+  });
+  document.getElementById('swapBtn').addEventListener('click', ()=>{
+    const t = seqAEl.value; seqAEl.value = seqBEl.value; seqBEl.value = t;
+  });
+
+  function clean(s){
+    return s.toUpperCase().replace(/[^ATGCU]/g,'');
+  }
+
+  function colorClass(ch){
+    if(ch==='A') return 'b-A';
+    if(ch==='T'||ch==='U') return 'b-T';
+    if(ch==='G') return 'b-G';
+    if(ch==='C') return 'b-C';
+    return 'b-gap';
+  }
+
+  // ---- Needleman-Wunsch (global) ----
+  function needlemanWunsch(a, b, match, mismatch, gap){
+    const n=a.length, m=b.length;
+    const H = Array.from({length:n+1},()=>new Array(m+1).fill(0));
+    const T = Array.from({length:n+1},()=>new Array(m+1).fill('')); // traceback dir: D,U,L
+    for(let i=0;i<=n;i++){ H[i][0]=i*gap; T[i][0]= i>0?'U':''; }
+    for(let j=0;j<=m;j++){ H[0][j]=j*gap; T[0][j]= j>0?'L':''; }
+    for(let i=1;i<=n;i++){
+      for(let j=1;j<=m;j++){
+        const s = a[i-1]===b[j-1] ? match : mismatch;
+        const diag = H[i-1][j-1] + s;
+        const up = H[i-1][j] + gap;
+        const left = H[i][j-1] + gap;
+        let best = diag, dir='D';
+        if(up > best){ best=up; dir='U'; }
+        if(left > best){ best=left; dir='L'; }
+        H[i][j]=best; T[i][j]=dir;
+      }
+    }
+    // traceback from bottom-right
+    let i=n, j=m;
+    const path=[[i,j]];
+    let alA='', alB='', score=H[n][m];
+    while(i>0 || j>0){
+      const dir = T[i][j];
+      if(dir==='D'){ alA=a[i-1]+alA; alB=b[j-1]+alB; i--; j--; }
+      else if(dir==='U'){ alA=a[i-1]+alA; alB='-'+alB; i--; }
+      else if(dir==='L'){ alA='-'+alA; alB=b[j-1]+alB; j--; }
+      else break;
+      path.push([i,j]);
+    }
+    return {H, alA, alB, score, path: path.reverse()};
+  }
+
+  // ---- Smith-Waterman (local) ----
+  function smithWaterman(a, b, match, mismatch, gap){
+    const n=a.length, m=b.length;
+    const H = Array.from({length:n+1},()=>new Array(m+1).fill(0));
+    const T = Array.from({length:n+1},()=>new Array(m+1).fill(''));
+    let maxScore=0, maxI=0, maxJ=0;
+    for(let i=1;i<=n;i++){
+      for(let j=1;j<=m;j++){
+        const s = a[i-1]===b[j-1] ? match : mismatch;
+        const diag = H[i-1][j-1] + s;
+        const up = H[i-1][j] + gap;
+        const left = H[i][j-1] + gap;
+        let best = 0, dir='';
+        if(diag > best){ best=diag; dir='D'; }
+        if(up > best){ best=up; dir='U'; }
+        if(left > best){ best=left; dir='L'; }
+        H[i][j]=best; T[i][j]=dir;
+        if(best > maxScore){ maxScore=best; maxI=i; maxJ=j; }
+      }
+    }
+    let i=maxI, j=maxJ;
+    const path=[[i,j]];
+    let alA='', alB='';
+    while(i>0 && j>0 && T[i][j]!==''){
+      const dir = T[i][j];
+      if(dir==='D'){ alA=a[i-1]+alA; alB=b[j-1]+alB; i--; j--; }
+      else if(dir==='U'){ alA=a[i-1]+alA; alB='-'+alB; i--; }
+      else if(dir==='L'){ alA='-'+alA; alB=b[j-1]+alB; j--; }
+      path.push([i,j]);
+    }
+    return {H, alA, alB, score: maxScore, path: path.reverse(), startI:i, startJ:j, endI:maxI, endJ:maxJ};
+  }
+
+  let currentPath = [];
+  let stepIdx = 0;
+  let playTimer = null;
+
+  function renderMatrix(H, a, b, path){
+    const n=a.length, m=b.length;
+    const pathSet = new Set(path.map(p=>p[0]+','+p[1]));
+    let html = '<table class="mtx"><thead><tr><th class="corner"></th><th class="colhead"></th>';
+    for(let j=0;j<m;j++) html += `<th class="colhead">${b[j]}</th>`;
+    html += '</tr></thead><tbody>';
+    for(let i=0;i<=n;i++){
+      html += '<tr>';
+      html += `<th class="rowhead">${i===0?'':a[i-1]}</th>`;
+      for(let j=0;j<=m;j++){
+        const onPath = pathSet.has(i+','+j);
+        const cls = onPath ? 'path' : (H[i][j]===0?'zero':'');
+        html += `<td class="${cls}" data-i="${i}" data-j="${j}">${H[i][j]}</td>`;
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    document.getElementById('matrixWrap').innerHTML = html;
+  }
+
+  function highlightStep(){
+    document.querySelectorAll('table.mtx td.step-on').forEach(td=>td.classList.remove('step-on'));
+    if(stepIdx < currentPath.length){
+      const [i,j] = currentPath[stepIdx];
+      const cell = document.querySelector(`table.mtx td[data-i="${i}"][data-j="${j}"]`);
+      if(cell){ cell.classList.add('step-on'); cell.scrollIntoView({block:'nearest', inline:'nearest', behavior:'smooth'}); }
+    }
+    document.getElementById('stepCount').textContent = stepIdx;
+    document.getElementById('stepTotal').textContent = currentPath.length-1;
+  }
+
+  document.getElementById('stepFwd').addEventListener('click', ()=>{
+    if(stepIdx < currentPath.length-1){ stepIdx++; highlightStep(); }
+  });
+  document.getElementById('stepBack').addEventListener('click', ()=>{
+    if(stepIdx > 0){ stepIdx--; highlightStep(); }
+  });
+  document.getElementById('playPath').addEventListener('click', ()=>{
+    clearInterval(playTimer);
+    stepIdx = 0; highlightStep();
+    const speed = Math.max(60, parseInt(document.getElementById('pSpeed').value)||380);
+    playTimer = setInterval(()=>{
+      if(stepIdx >= currentPath.length-1){ clearInterval(playTimer); return; }
+      stepIdx++; highlightStep();
+    }, speed);
+  });
+
+  function renderAlignment(alA, alB){
+    let topRow = '<div class="align-line">';
+    let connRow = '<div class="align-line conn">';
+    let botRow = '<div class="align-line">';
+    for(let k=0;k<alA.length;k++){
+      const ca = alA[k], cb = alB[k];
+      topRow += `<span class="base ${ca==='-'?'b-gap':colorClass(ca)}">${ca}</span>`;
+      botRow += `<span class="base ${cb==='-'?'b-gap':colorClass(cb)}">${cb}</span>`;
+      let mark = ' ';
+      if(ca!=='-' && cb!=='-'){ mark = ca===cb ? '|' : '·'; }
+      connRow += `<span class="base ${ca===cb && ca!=='-' ? 'match':''}">${mark}</span>`;
+    }
+    topRow+='</div>'; connRow+='</div>'; botRow+='</div>';
+    document.getElementById('alignBlock').innerHTML = topRow+connRow+botRow;
+  }
+
+  function runAlignment(){
+    const errBox = document.getElementById('errBox');
+    errBox.innerHTML = '';
+    const a = clean(seqAEl.value);
+    const b = clean(seqBEl.value);
+    if(!a.length || !b.length){
+      errBox.innerHTML = '<div class="err">Введите обе последовательности, используя символы A, T, G, C (или U).</div>';
+      document.getElementById('resultPanel').style.display='none';
+      document.getElementById('matrixPanel').style.display='none';
+      return;
+    }
+    if(a.length>120 || b.length>120){
+      errBox.innerHTML = '<div class="err">Для наглядной матрицы ограничьте длину последовательностей до 120 символов.</div>';
+      return;
+    }
+    const match = parseFloat(document.getElementById('pMatch').value) || 1;
+    const mismatch = parseFloat(document.getElementById('pMismatch').value) || -1;
+    const gap = parseFloat(document.getElementById('pGap').value) || -1;
+
+    let result;
+    if(mode==='global'){
+      result = needlemanWunsch(a,b,match,mismatch,gap);
+    } else {
+      result = smithWaterman(a,b,match,mismatch,gap);
+    }
+
+    const identical = result.alA.split('').filter((c,k)=>c===result.alB[k] && c!=='-').length;
+    const alignedLen = result.alA.length;
+    const identity = alignedLen ? ((identical/alignedLen)*100).toFixed(1) : '0.0';
+
+    document.getElementById('scoreRow').innerHTML = `
+      <div class="score-card"><div class="l">Алгоритм</div><div class="v" style="font-size:16px;">${mode==='global'?'Нидлман–Вунш':'Смит–Уотерман'}</div></div>
+      <div class="score-card"><div class="l">Итоговый счёт</div><div class="v">${result.score}</div></div>
+      <div class="score-card"><div class="l">Длина выравнивания</div><div class="v">${alignedLen}</div></div>
+      <div class="score-card"><div class="l">Идентичность</div><div class="v">${identity}%</div></div>
+    `;
+
+    renderAlignment(result.alA, result.alB);
+    document.getElementById('resultPanel').style.display='block';
+
+    renderMatrix(result.H, a, b, result.path);
+    currentPath = result.path;
+    stepIdx = 0;
+    highlightStep();
+    document.getElementById('matrixPanel').style.display='block';
+  }
+
+  document.getElementById('runBtn').addEventListener('click', runAlignment);
+
+  // run once on load with defaults
+  runAlignment();
+})();
+</script>
+</body>
+</html>
